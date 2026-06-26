@@ -1,0 +1,42 @@
+# ── Environment / secrets (this repo root) — NEVER commit ──
+.env
+.env.local
+.env.development
+.env.production
+.env.*
+!.env.example
+
+# ── Python ──
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+env/
+*.egg-info/
+
+# ── Database files ──
+*.db
+*.sqlite3
+
+# ── Uploads (runtime data) ──
+uploads/
+!uploads/.gitkeep
+
+# ── Test & coverage ──
+.pytest_cache/
+htmlcov/
+.coverage
+
+# ── Build ──
+dist/
+build/
+
+# ── OS ──
+.DS_Store
+Thumbs.db
+
+# ── Logs ──
+*.log

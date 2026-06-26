@@ -1,0 +1,38 @@
+# FastAPI core
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+gunicorn==23.0.0
+python-multipart==0.0.20
+
+# Database
+sqlalchemy[asyncio]==2.0.36
+asyncpg==0.30.0
+aiosqlite==0.20.0
+
+# Auth
+python-jose[cryptography]==3.3.0
+
+# Email (SMTP + M365)
+aiosmtplib==2.0.1
+aiohttp==3.9.1
+
+# File processing
+openpyxl==3.1.5
+pandas==2.2.3
+PyMuPDF==1.25.3
+Pillow==11.1.0
+
+# HTTP client
+httpx==0.28.1
+
+# Microsoft Graph auth
+msal==1.32.0
+
+# Validation & utils
+pydantic[email]==2.10.4
+pydantic-settings==2.7.1
+python-dotenv==1.0.1
+aiofiles==24.1.0
+
+# Postgres driver (used by tooling scripts)
+psycopg2-binary==2.9.9

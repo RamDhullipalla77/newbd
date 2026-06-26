@@ -1,0 +1,56 @@
+{
+  "name": "CoordViz Backend",
+  "description": "FastAPI backend for construction asset tracking with PDF coordinate mapping",
+  "repository": "https://github.com/<username>/Proof_of_concept",
+  "keywords": [
+    "fastapi",
+    "python",
+    "postgresql",
+    "redis",
+    "pdf-processing",
+    "asset-tracking"
+  ],
+  "platforms": [
+    "heroku"
+  ],
+  "image": "heroku/python",
+  "addons": [
+    {
+      "plan": "heroku-postgresql:standard-0"
+    },
+    {
+      "plan": "heroku-redis:premium-0"
+    }
+  ],
+  "env": {
+    "SECRET_KEY": {
+      "description": "FastAPI secret key for JWT tokens",
+      "generator": "secret"
+    },
+    "DATABASE_URL": {
+      "description": "PostgreSQL connection URL (set by heroku-postgresql addon)",
+      "required": true
+    },
+    "REDIS_URL": {
+      "description": "Redis connection URL (set by heroku-redis addon)",
+      "required": true
+    },
+    "UPLOAD_DIR": {
+      "description": "Directory for file uploads",
+      "value": "/app/uploads"
+    },
+    "MSAL_CLIENT_ID": {
+      "description": "Azure AD app ID for Microsoft 365 authentication",
+      "required": false
+    },
+    "MSAL_TENANT_ID": {
+      "description": "Azure AD tenant ID",
+      "required": false
+    }
+  },
+  "buildpacks": [
+    {
+      "url": "heroku/python"
+    }
+  ]
+}

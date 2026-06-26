@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Progress Tracking",
+    "slug": "coordviz-app",
+    "version": "1.0.0",
+    "orientation": "default",
+    "scheme": "coordviz",
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "Progress Tracking",
+      "shortName": "Progress Tracking",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store"
+    ],
+    "android": {
+      "usesCleartextTraffic": true
+    }
+  }
+}
