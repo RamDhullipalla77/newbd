@@ -381,6 +381,10 @@ async def upload_drawing_pages(
 ) -> list[DrawingSheet]:
     """Process PDF(s) → PNG pages → SharePoint → DB rows.
 
+    The DB connection is NOT held during PDF rendering or SharePoint I/O —
+    it is only re-acquired for the final bulk INSERT at the end.
+    All per-page SharePoint uploads run in parallel via asyncio.gather.
+
     Returns list of persisted DrawingSheet objects.
     """
     drawings: list[DrawingSheet] = []
@@ -391,6 +395,7 @@ async def upload_drawing_pages(
             raise ValueError(f"Only PDF files are supported, got: {filename}")
 
         file_id = str(uuid.uuid4())
+        fname = Path(filename).stem
         log.info("[upload/drawing] project=%s file=%s rendering PDF", project_id, filename)
 
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -400,24 +405,19 @@ async def upload_drawing_pages(
             pages = await pdf_to_all_pages(pdf_path=str(tmp_pdf), output_dir=tmp_dir, dpi=300)
             log.info("[upload/drawing] project=%s file=%s rendered %d page(s)", project_id, filename, len(pages))
 
-            pdf_remote = f"{settings.SP_DRIVE_FOLDER}/drawings/{project_id}/originals/{file_id}.pdf"
-            await sharepoint.upload_bytes(pdf_bytes, pdf_remote)
-
-            for page_index, (img_path, width_px, height_px) in enumerate(pages):
+            # ── Upload original PDF + all rendered pages to SharePoint in parallel ──
+            async def _upload_page(page_index: int, img_path: str, width_px: float, height_px: float) -> DrawingSheet:
                 page_id = file_id if page_index == 0 else new_uuid()
                 page_num = page_index + 1
-                fname = Path(filename).stem
                 original_name = (
                     f"{fname} — Page {page_num}" if len(pages) > 1 else (filename or "drawing.pdf")
                 )
-
                 img_data = await asyncio.to_thread(Path(img_path).read_bytes)
                 img_filename = Path(img_path).name
                 png_remote = f"{settings.SP_DRIVE_FOLDER}/drawings/{project_id}/{img_filename}"
                 await sharepoint.upload_bytes(img_data, png_remote)
-                log.info("[upload/drawing] project=%s uploaded PNG page %d/%d", project_id, page_num, len(pages))
-
-                drawings.append(DrawingSheet(
+                log.info("[upload/drawing] project=%s uploaded page %d/%d", project_id, page_num, len(pages))
+                return DrawingSheet(
                     id=page_id,
                     project_id=project_id,
                     filename=img_filename,
@@ -425,17 +425,29 @@ async def upload_drawing_pages(
                     width_px=width_px,
                     height_px=height_px,
                     page_number=page_num,
-                    floor_name=floor_name if floor_name else None,
+                    floor_name=floor_name or None,
                     sharepoint_path=png_remote,
-                ))
+                )
 
+            pdf_remote = f"{settings.SP_DRIVE_FOLDER}/drawings/{project_id}/originals/{file_id}.pdf"
+            results = await asyncio.gather(
+                sharepoint.upload_bytes(pdf_bytes, pdf_remote),
+                *[_upload_page(i, img_path, w, h) for i, (img_path, w, h) in enumerate(pages)],
+            )
+            # results[0] is the pdf upload return value (remote path), rest are DrawingSheet objects
+            drawings.extend(results[1:])
+
+    # ── Single DB round-trip at the very end — connection re-acquired here ──
     log.info("[upload/drawing] project=%s persisting %d drawing rows", project_id, len(drawings))
     db.add_all(drawings)
     await db.commit()
-    for d in drawings:
-        await db.refresh(d)
-    log.info("[upload/drawing] project=%s commit OK", project_id)
-    return drawings
+    # Bulk refresh in one query instead of N individual db.refresh() calls
+    drawing_ids = [d.id for d in drawings]
+    refreshed = list((await db.execute(
+        select(DrawingSheet).where(DrawingSheet.id.in_(drawing_ids))
+    )).scalars().all())
+    log.info("[upload/drawing] project=%s commit OK, %d rows saved", project_id, len(refreshed))
+    return refreshed
 
 
 # ── Drawing image serving ──

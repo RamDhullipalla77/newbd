@@ -351,8 +351,12 @@ async def upload_drawing(
     if not in_files:
         raise HTTPException(status_code=400, detail="No PDF files provided")
 
-    # Close implicit read transaction before long-running PDF/SharePoint I/O
+    # Release the DB connection back to the pool BEFORE the long-running
+    # PDF render + SharePoint upload work.  Without this, each in-flight
+    # drawing upload holds a pool connection for minutes, exhausting the
+    # pool and making every other request (including auth) time out.
     await db.commit()
+    await db.close()
 
     try:
         upload_pairs = [(await asyncio.to_thread(up.file.read), up.filename) for up in in_files]
